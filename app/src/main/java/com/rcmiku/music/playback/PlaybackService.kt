@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player.REPEAT_MODE_ALL
@@ -170,7 +171,12 @@ class PlaybackService : MediaSessionService() {
                 .setAudioOffloadPreferences(audioOffloadPreferences)
                 .build()
         player.repeatMode = REPEAT_MODE_ALL
-        mediaSession = MediaSession.Builder(this, player)
+        // Previous always goes to the previous song. Media3's default seekToPrevious()
+        // restarts the current song instead once it has played past 3 seconds.
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            override fun seekToPrevious() = seekToPreviousMediaItem()
+        }
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(
                 PendingIntent.getActivity(
                     this,
