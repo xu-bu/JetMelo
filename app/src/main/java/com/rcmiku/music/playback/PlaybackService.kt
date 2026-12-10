@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.Player.REPEAT_MODE_ALL
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.util.UnstableApi
@@ -171,10 +172,28 @@ class PlaybackService : MediaSessionService() {
                 .setAudioOffloadPreferences(audioOffloadPreferences)
                 .build()
         player.repeatMode = REPEAT_MODE_ALL
-        // Previous always goes to the previous song. Media3's default seekToPrevious()
-        // restarts the current song instead once it has played past 3 seconds.
+        // Previous always goes to the previous song (Media3's default seekToPrevious()
+        // restarts the current song once it has played past 3 seconds), and skipping
+        // either way starts playback, even when the player was paused or had stopped on an error.
         val sessionPlayer = object : ForwardingPlayer(player) {
             override fun seekToPrevious() = seekToPreviousMediaItem()
+
+            override fun seekToPreviousMediaItem() {
+                super.seekToPreviousMediaItem()
+                startPlayback()
+            }
+
+            override fun seekToNext() = seekToNextMediaItem()
+
+            override fun seekToNextMediaItem() {
+                super.seekToNextMediaItem()
+                startPlayback()
+            }
+
+            private fun startPlayback() {
+                if (playbackState == Player.STATE_IDLE) prepare()
+                play()
+            }
         }
         mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(
