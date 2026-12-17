@@ -5,7 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.rcmiku.music.R
-import com.rcmiku.music.ui.icons.ExploreMusic
+import com.rcmiku.music.ui.icons.Favorite
 import com.rcmiku.music.ui.icons.LibraryMusic
 import com.rcmiku.music.ui.navigation.Screen
 
@@ -16,10 +16,11 @@ sealed class BottomBarTab(@StringRes val titleRes: Int, val icon: ImageVector, v
         route = Screen.Home.route
     )
 
-    data object Explore : BottomBarTab(
-        titleRes = R.string.explore,
-        icon = ExploreMusic,
-        route = Screen.Explore.route
+    /** Opens the "liked music" playlist directly. */
+    data object MyMusic : BottomBarTab(
+        titleRes = R.string.my_music,
+        icon = Favorite,
+        route = Screen.MyMusic.route
     )
 
     data object Library : BottomBarTab(
@@ -31,6 +32,6 @@ sealed class BottomBarTab(@StringRes val titleRes: Int, val icon: ImageVector, v
 
 val tabs = listOf(
     BottomBarTab.Home,
-    BottomBarTab.Explore,
+    BottomBarTab.MyMusic,
     BottomBarTab.Library,
 )

@@ -69,6 +69,7 @@ import com.rcmiku.music.ui.components.PlaylistThumbnailImage
 import com.rcmiku.music.ui.components.SongListItem
 import com.rcmiku.music.ui.components.SongMenuBottomSheet
 import com.rcmiku.music.ui.icons.LibraryAdd
+import com.rcmiku.music.ui.icons.Shuffle
 import com.rcmiku.music.ui.icons.LibraryAddCheck
 import com.rcmiku.music.utils.formatPlayCount
 import com.rcmiku.music.utils.formatTimestamp
@@ -85,7 +86,9 @@ fun PlaylistScreen(
     navController: NavHostController,
     playlistScreenViewModel: PlaylistScreenViewModel = hiltViewModel(),
     sharedTransitionScope: SharedTransitionScope,
-    animatedContentScope: AnimatedContentScope
+    animatedContentScope: AnimatedContentScope,
+    /** Shown as the "my music" bottom tab: no back arrow, tab name as the title. */
+    isTab: Boolean = false
 ) {
     val playlistDetailState by playlistScreenViewModel.playlistDetail.collectAsState()
     val listState = rememberLazyListState()
@@ -111,20 +114,22 @@ fun PlaylistScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            if (showPlaylistTitle) playlistTitle else stringResource(R.string.playlist),
+                            if (showPlaylistTitle) playlistTitle
+                            else stringResource(if (isTab) R.string.my_music else R.string.playlist),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            navController.navigateUp()
-                        }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = null
-                            )
-                        }
+                        if (!isTab)
+                            IconButton(onClick = {
+                                navController.navigateUp()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = null
+                                )
+                            }
                     },
                 )
             }
@@ -226,22 +231,30 @@ fun PlaylistScreen(
                                         )
                                     }
                                 }
+                                // Liked music gets "shuffle play": shuffle on, start at a random song.
+                                val shuffle = playlistScreenViewModel.isFavorites
                                 Button(
                                     onClick = {
-                                        mediaController?.setPlaylist(it.playlist.tracks)
-                                        mediaController?.playMediaAt()
+                                        val tracks = it.playlist.tracks
+                                        mediaController?.setPlaylist(tracks)
+                                        if (shuffle && tracks.isNotEmpty()) {
+                                            mediaController?.shuffleModeEnabled = true
+                                            mediaController?.playMediaAt(tracks.indices.random())
+                                        } else {
+                                            mediaController?.playMediaAt()
+                                        }
                                     },
                                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(
-                                        Icons.Outlined.PlayArrow,
+                                        if (shuffle) Shuffle else Icons.Outlined.PlayArrow,
                                         contentDescription = null,
                                         modifier = Modifier.size(ButtonDefaults.IconSize)
                                     )
                                     Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                                     Text(
-                                        text = stringResource(R.string.play)
+                                        text = stringResource(if (shuffle) R.string.shuffle_play else R.string.play)
                                     )
                                 }
                             }

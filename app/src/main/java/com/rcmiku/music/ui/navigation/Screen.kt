@@ -4,10 +4,9 @@ import kotlinx.serialization.Serializable
 
 sealed class Screen(val route: String) {
     data object Home : Screen("home")
-    data object Explore : Screen("explore")
+    data object MyMusic : Screen("myMusic")
     data object Library : Screen("library")
     data object Settings : Screen("settings")
-    data object TopList : Screen("topList")
     data object AlbumSublist : Screen("albumSublist")
     data object Login : Screen("login")
     data object FollowedArtists : Screen("followedArtists")

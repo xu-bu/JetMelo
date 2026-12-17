@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.rcmiku.music.constants.MiniPlayerHeight
@@ -16,10 +18,8 @@ import com.rcmiku.music.ui.screen.AlbumScreen
 import com.rcmiku.music.ui.screen.AlbumSublistScreen
 import com.rcmiku.music.ui.screen.ArtistScreen
 import com.rcmiku.music.ui.screen.CloudSongScreen
-import com.rcmiku.music.ui.screen.ExploreScreen
 import com.rcmiku.music.ui.screen.HomeScreen
 import com.rcmiku.music.ui.screen.LibraryScreen
-import com.rcmiku.music.ui.screen.ListScreen
 import com.rcmiku.music.ui.screen.CommentScreen
 import com.rcmiku.music.ui.screen.FollowedArtistsScreen
 import com.rcmiku.music.ui.screen.LoginScreen
@@ -51,11 +51,20 @@ fun NavGraph(
                     animatedContentScope = this@composable
                 )
             }
-            composable(Screen.Explore.route) {
-                ExploreScreen(
+            // The "liked music" playlist as a tab: noCache marks it as the favorites page,
+            // and the view model looks up the playlist id from the signed-in account.
+            composable(
+                Screen.MyMusic.route,
+                arguments = listOf(navArgument("noCache") {
+                    type = NavType.BoolType
+                    defaultValue = true
+                })
+            ) {
+                PlaylistScreen(
                     navController = navController,
                     sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedContentScope = this@composable
+                    animatedContentScope = this@composable,
+                    isTab = true
                 )
             }
             composable(Screen.Library.route) {
@@ -76,13 +85,6 @@ fun NavGraph(
             }
             composable<AlbumNav> {
                 AlbumScreen(
-                    navController = navController,
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    animatedContentScope = this@composable
-                )
-            }
-            composable(Screen.TopList.route) {
-                ListScreen(
                     navController = navController,
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedContentScope = this@composable

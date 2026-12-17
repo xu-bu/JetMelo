@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rcmiku.music.constants.userIdKye
 import com.rcmiku.music.data.favoriteSongIdsDatastore
+import com.rcmiku.music.utils.dataStore
 import com.rcmiku.ncmapi.api.account.AccountApi
 import com.rcmiku.ncmapi.api.playlist.PlaylistApi
 import com.rcmiku.ncmapi.model.PlaylistDetailResponse
@@ -16,6 +18,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlinx.coroutines.Job
@@ -26,15 +30,18 @@ class PlaylistScreenViewModel @Inject constructor(
     @ApplicationContext private val context: Context
 ) :
     ViewModel() {
-    private val playlistId = savedStateHandle.get<Long>("playlistId")
-    private val limit = savedStateHandle.get<Int>("limit")
     private val noCache = savedStateHandle.get<Boolean>("noCache") ?: false
+    private val limit = savedStateHandle.get<Int>("limit")
+
+    /** Null on the "my music" tab until the liked-music playlist id is looked up. */
+    private var playlistId: Long? =
+        savedStateHandle.get<Long>("playlistId") ?: cachedFavoriteId.takeIf { noCache }
 
     /** True for the "liked music" page, which gets a search field. */
     val isFavorites: Boolean = noCache
     private val _playlistDetail =
         MutableStateFlow<PlaylistDetailResponse?>(
-            if (noCache) cachedFavoriteDetail?.takeIf { it.playlist.id == playlistId } else null
+            if (noCache) cachedFavoriteDetail?.takeIf { playlistId == null || it.playlist.id == playlistId } else null
         )
     val playlistDetail: StateFlow<PlaylistDetailResponse?> =
         _playlistDetail.asStateFlow()
@@ -46,13 +53,15 @@ class PlaylistScreenViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            if (noCache)
+            if (noCache) {
+                if (playlistId == null) playlistId = resolveFavoriteId()
                 fetchWithObserver()
+            }
             else
-                playlistId?.let {
-                    limit?.let {
+                playlistId?.let { id ->
+                    limit?.let { limit ->
                         _playlistDetail.value = PlaylistApi.playlistDetail(
-                            id = playlistId,
+                            id = id,
                             limit = limit,
                         ).getOrNull()
                     }
@@ -76,9 +85,9 @@ class PlaylistScreenViewModel @Inject constructor(
     private fun fetchWithObserver() {
         viewModelScope.launch {
             context.favoriteSongIdsDatastore.data.distinctUntilChanged().collectLatest {
-                playlistId?.let {
+                playlistId?.let { id ->
                     AccountApi.favoriteSongLikeChange().onSuccess {
-                        PlaylistApi.playlistV6Detail(id = playlistId).getOrNull()?.let {
+                        PlaylistApi.playlistV6Detail(id = id).getOrNull()?.let {
                             cachedFavoriteDetail = it
                             _playlistDetail.value = it
                         }
@@ -106,7 +115,16 @@ class PlaylistScreenViewModel @Inject constructor(
         }
     }
 
+    /** The liked-music playlist id of the signed-in account; waits until someone is signed in. */
+    private suspend fun resolveFavoriteId(): Long? {
+        val userId = context.dataStore.data.map { it[userIdKye] ?: 0L }.first { it > 0L }
+        return AccountApi.favoriteSong(userId).getOrNull()?.data?.id?.also { cachedFavoriteId = it }
+    }
+
     companion object {
+        /** Liked-music playlist id, so the "my music" tab skips the lookup after the first time. */
+        private var cachedFavoriteId: Long? = null
+
         /** Last loaded favorites list, kept so the page can show it instantly while refreshing. */
         private var cachedFavoriteDetail: PlaylistDetailResponse? = null
     }

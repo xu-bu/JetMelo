@@ -396,18 +396,6 @@ fun PlaylistGridItem(
 
 
 @Composable
-fun NewestAlbumItem(
-    album: Album,
-    modifier: Modifier = Modifier,
-    thumbnailContent: @Composable (BoxWithConstraintsScope.() -> Unit)
-) = GridItem(
-    modifier = modifier,
-    title = album.name,
-    subtitle = album.artist.name,
-    thumbnailContent = thumbnailContent
-)
-
-@Composable
 fun SongListItem(
     song: Song,
     modifier: Modifier = Modifier,
