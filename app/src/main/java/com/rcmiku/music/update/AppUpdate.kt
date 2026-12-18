@@ -2,16 +2,17 @@ package com.rcmiku.music.update
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
-import com.pavi2410.appupdater.AndroidAssetDownloader
-import com.pavi2410.appupdater.AndroidAssetInstaller
-import com.pavi2410.appupdater.AppUpdater
 import com.pavi2410.appupdater.GitHubUpdateSource
 import com.pavi2410.appupdater.ReleaseInfo
 import com.pavi2410.appupdater.UpdateSource
+import com.pavi2410.appupdater.VersionComparator
 
 private const val OWNER = "xu-bu"
 private const val REPO = "JetMelo"
 private const val TAG_PREFIX = "build-"
+
+/** The app's GitHub repository, also opened by the "source code" setting. */
+const val REPO_URL = "https://github.com/$OWNER/$REPO"
 
 /**
  * Releases are tagged "build-N" (N = CI run number), which the library's version comparison cannot
@@ -26,16 +27,25 @@ private class BuildTagSource(private val delegate: UpdateSource) : UpdateSource 
         }
 }
 
-fun createAppUpdater(context: Context): AppUpdater {
+/**
+ * The newest GitHub release that is newer than this build, or null when there is none or the
+ * check fails. The app does not download it: the update dialog opens the release page instead.
+ */
+suspend fun findNewerRelease(context: Context): ReleaseInfo? {
     val currentVersion = context.packageManager
         .getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
-    return AppUpdater(
-        currentVersion = currentVersion,
-        source = BuildTagSource(GitHubUpdateSource(owner = OWNER, repo = REPO)),
-        downloader = AndroidAssetDownloader(context),
-        installer = AndroidAssetInstaller(context, "${context.packageName}.fileprovider")
-    )
+    val github = GitHubUpdateSource(owner = OWNER, repo = REPO)
+    return try {
+        runCatching { BuildTagSource(github).fetchReleases() }.getOrNull()
+            ?.filter { VersionComparator.compare(it.version, currentVersion) > 0 }
+            ?.maxWithOrNull { a, b -> VersionComparator.compare(a.version, b.version) }
+    } finally {
+        github.close()
+    }
 }
+
+/** GitHub page of one release, where its APK can be downloaded. */
+fun ReleaseInfo.pageUrl(): String = "$REPO_URL/releases/tag/$tagName"
 
 /** Local debug builds carry build number 0, so they would always report an update. */
 fun Context.isDebuggableBuild(): Boolean =

@@ -1,5 +1,6 @@
 package com.rcmiku.music.ui.screen
 
+import com.rcmiku.music.update.REPO_URL
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
@@ -153,7 +154,7 @@ fun SettingsScreen(navController: NavHostController) {
         SettingItemData(
             title = stringResource(R.string.source_code),
             imageVector = Github,
-            onClick = { uriHandler.openUri("https://github.com/rcmiku/JetMelo") }
+            onClick = { uriHandler.openUri(REPO_URL) }
         )
     )
 

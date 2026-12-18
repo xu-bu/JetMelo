@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
@@ -237,6 +239,10 @@ fun SearchScreen(
                         searchViewModel.updateSearchType(tab[index].first)
                     }
             ) {
+                // A new search or tab is loading its first page.
+                if (searchResults.loadState.refresh is LoadState.Loading) {
+                    item { SearchLoadingItem() }
+                }
 
                 when (searchType) {
                     SearchType.Album -> {
@@ -327,6 +333,11 @@ fun SearchScreen(
                     else -> Unit
                 }
 
+                // The next page is loading after scrolling to the end.
+                if (searchResults.loadState.append is LoadState.Loading) {
+                    item { SearchLoadingItem() }
+                }
+
                 item {
                     Spacer(Modifier.navigationBarsPadding())
                 }
@@ -343,6 +354,18 @@ fun SearchScreen(
     )
 }
 
+
+@Composable
+private fun SearchLoadingItem() {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp)
+    ) {
+        CircularProgressIndicator()
+    }
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
