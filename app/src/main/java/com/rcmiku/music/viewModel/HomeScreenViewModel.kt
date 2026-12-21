@@ -5,9 +5,12 @@ import android.widget.Toast
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rcmiku.music.R
+import com.rcmiku.music.constants.userIdKye
+import com.rcmiku.music.utils.DailySongsCache
 import com.rcmiku.music.utils.AlbumFeed
 import com.rcmiku.music.utils.FavoriteSongIdsUtil
 import com.rcmiku.music.utils.FeedAlbum
+import com.rcmiku.music.utils.dataStore
 import com.rcmiku.ncmapi.api.account.AccountApi
 import com.rcmiku.ncmapi.api.album.AlbumApi
 import com.rcmiku.ncmapi.api.recommend.RecommendApi
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -70,11 +74,30 @@ class HomeScreenViewModel @Inject constructor(@ApplicationContext private val co
     private var songsJob: Job? = null
     private var songsLoadedAt = 0L
 
+    private suspend fun currentUserId(): Long = context.dataStore.data.first()[userIdKye] ?: 0L
+
+    private suspend fun loadRecommendSongs() {
+        val result = RecommendApi.recommendSongs()
+        // On a failed download keep the list already shown (e.g. yesterday's from disk).
+        if (result.isSuccess || _recommendSongs.value?.isSuccess != true) _recommendSongs.value = result
+        result.onSuccess { response ->
+            songsLoadedAt = System.currentTimeMillis()
+            DailySongsCache.save(context, currentUserId(), response, songsLoadedAt)
+        }
+    }
+
     private fun fetchRecommendSongs() {
+        songsJob = viewModelScope.launch { loadRecommendSongs() }
+    }
+
+    /** Cold start: show the list saved on disk at once, and download only if it is out of date. */
+    private fun loadCachedThenFetchIfStale() {
         songsJob = viewModelScope.launch {
-            val result = RecommendApi.recommendSongs()
-            _recommendSongs.value = result
-            if (result.isSuccess) songsLoadedAt = System.currentTimeMillis()
+            DailySongsCache.load(context, currentUserId())?.let { cached ->
+                _recommendSongs.value = Result.success(cached.response)
+                songsLoadedAt = cached.loadedAt
+            }
+            if (songsLoadedAt < latestDailyUpdateMillis()) loadRecommendSongs()
         }
     }
 
@@ -119,7 +142,7 @@ class HomeScreenViewModel @Inject constructor(@ApplicationContext private val co
     }
 
     init {
-        fetchRecommendSongs()
+        loadCachedThenFetchIfStale()
         fetchFavoriteSongIds()
     }
 
