@@ -164,12 +164,22 @@ data class SimpleSong(
 data class SearchArtist(
     val id: Long = 0,
     val name: String = "",
+    /** Set in search results. */
     @SerialName("picUrl") val picUrl: String = "",
+    /** Set by the artist page's /api/artist/head/info/get, which has no picUrl. */
+    @SerialName("cover") val coverUrl: String = "",
+    @SerialName("avatar") val avatar: String = "",
     @SerialName("albumSize") val albumSize: Int = 0,
     @SerialName("musicSize") val musicSize: Int = 0,
     val briefDesc: String = ""
 ) {
-    val cover: String get() = picUrl
+    /**
+     * Best available artist picture. The API returns http:// links, which Android blocks by
+     * default; the image host serves the same files over https.
+     */
+    val cover: String
+        get() = coverUrl.ifBlank { picUrl }.ifBlank { avatar }
+            .replaceFirst("http://", "https://")
 }
 
 @Serializable
