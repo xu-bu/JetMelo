@@ -75,7 +75,7 @@ fun LibraryScreen(
 
     var ncmCookie by rememberPreference(ncmCookieKey, "")
     val userInfoBatchState by libraryScreenViewModel.userInfo.collectAsState()
-    val favoriteSongState by libraryScreenViewModel.favoriteSong.collectAsState()
+    val favoritePlaylistId by libraryScreenViewModel.favoritePlaylistId.collectAsState()
     var logout by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(ncmCookie) {
@@ -199,7 +199,7 @@ fun LibraryScreen(
                     LibraryListButton(
                         title = stringResource(R.string.favorite_music),
                         onClick = {
-                            favoriteSongState?.data?.id?.let {
+                            favoritePlaylistId?.let {
                                 navController.navigate(PlaylistNav(playlistId = it, noCache = true))
                             }
                         },
@@ -216,7 +216,7 @@ fun LibraryScreen(
                     LibraryListButton(
                         title = stringResource(R.string.favorite_album),
                         onClick = {
-                            favoriteSongState?.data?.id?.let {
+                            favoritePlaylistId?.let {
                                 navController.navigate(Screen.AlbumSublist.route)
                             }
                         },

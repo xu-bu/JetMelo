@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rcmiku.music.constants.userIdKye
 import com.rcmiku.music.data.favoriteSongIdsDatastore
+import com.rcmiku.music.utils.FavoritePlaylistCache
 import com.rcmiku.music.utils.dataStore
 import com.rcmiku.ncmapi.api.account.AccountApi
 import com.rcmiku.ncmapi.api.playlist.PlaylistApi
@@ -34,15 +35,12 @@ class PlaylistScreenViewModel @Inject constructor(
     private val limit = savedStateHandle.get<Int>("limit")
 
     /** Null on the "my music" tab until the liked-music playlist id is looked up. */
-    private var playlistId: Long? =
-        savedStateHandle.get<Long>("playlistId") ?: cachedFavoriteId.takeIf { noCache }
+    private var playlistId: Long? = savedStateHandle.get<Long>("playlistId")
 
     /** True for the "liked music" page, which gets a search field. */
     val isFavorites: Boolean = noCache
     private val _playlistDetail =
-        MutableStateFlow<PlaylistDetailResponse?>(
-            if (noCache) cachedFavoriteDetail?.takeIf { playlistId == null || it.playlist.id == playlistId } else null
-        )
+        MutableStateFlow<PlaylistDetailResponse?>(null)
     val playlistDetail: StateFlow<PlaylistDetailResponse?> =
         _playlistDetail.asStateFlow()
 
@@ -54,6 +52,12 @@ class PlaylistScreenViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             if (noCache) {
+                // Show the copy saved on disk first, so the page also opens without a network.
+                val saved = FavoritePlaylistCache.load(context)
+                if (playlistId == null) playlistId = saved?.playlistId
+                saved?.detail?.takeIf { it.playlist.id == playlistId }?.let {
+                    if (_playlistDetail.value == null) _playlistDetail.value = it
+                }
                 if (playlistId == null) playlistId = resolveFavoriteId()
                 fetchWithObserver()
             }
@@ -76,7 +80,7 @@ class PlaylistScreenViewModel @Inject constructor(
             else limit?.let { PlaylistApi.playlistDetail(id = id, limit = it).getOrNull() }
             detail?.let {
                 _playlistDetail.value = it
-                if (noCache) cachedFavoriteDetail = it
+                if (noCache) rememberFavoriteDetail(it)
             }
             PlaylistApi.playlistInfo(id).getOrNull()?.let { _playlistInfo.value = it }
         }
@@ -88,8 +92,8 @@ class PlaylistScreenViewModel @Inject constructor(
                 playlistId?.let { id ->
                     AccountApi.favoriteSongLikeChange().onSuccess {
                         PlaylistApi.playlistV6Detail(id = id).getOrNull()?.let {
-                            cachedFavoriteDetail = it
                             _playlistDetail.value = it
+                            rememberFavoriteDetail(it)
                         }
                     }
                 }
@@ -118,14 +122,13 @@ class PlaylistScreenViewModel @Inject constructor(
     /** The liked-music playlist id of the signed-in account; waits until someone is signed in. */
     private suspend fun resolveFavoriteId(): Long? {
         val userId = context.dataStore.data.map { it[userIdKye] ?: 0L }.first { it > 0L }
-        return AccountApi.favoriteSong(userId).getOrNull()?.data?.id?.also { cachedFavoriteId = it }
+        return AccountApi.favoriteSong(userId).getOrNull()?.data?.id?.also {
+            FavoritePlaylistCache.save(context, it)
+        }
     }
 
-    companion object {
-        /** Liked-music playlist id, so the "my music" tab skips the lookup after the first time. */
-        private var cachedFavoriteId: Long? = null
-
-        /** Last loaded favorites list, kept so the page can show it instantly while refreshing. */
-        private var cachedFavoriteDetail: PlaylistDetailResponse? = null
+    /** Saves the freshly loaded liked-music list on disk, the page's only cache. */
+    private suspend fun rememberFavoriteDetail(detail: PlaylistDetailResponse) {
+        FavoritePlaylistCache.save(context, detail.playlist.id, detail)
     }
 }
