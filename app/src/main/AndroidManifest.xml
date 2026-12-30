@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 听歌识曲 records a few seconds of audio to recognize a song. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- The update library asks for this to install APKs; the app only opens the release page. -->
     <uses-permission
         android:name="android.permission.REQUEST_INSTALL_PACKAGES"

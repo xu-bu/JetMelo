@@ -152,3 +152,38 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 }
+// Song recognition: NetEase's audio fingerprint code (afp.js + afp.wasm.js) comes from the
+// third_party/ncm-afp git submodule (fork: xu-bu/ncm-afp) and is copied into the app's assets
+// under afp/ at build time. Upgrade: git submodule update --remote third_party/ncm-afp
+abstract class CopyAfpAssets : DefaultTask() {
+    @get:InputDirectory
+    abstract val sourceDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val target = outputDir.get().asFile.resolve("afp").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        listOf("afp.js", "afp.wasm.js").forEach { name ->
+            val source = sourceDir.get().asFile.resolve(name)
+            check(source.isFile) {
+                "Missing $source. Run: git submodule update --init third_party/ncm-afp"
+            }
+            source.copyTo(target.resolve(name), overwrite = true)
+        }
+    }
+}
+
+val copyAfpAssets = tasks.register<CopyAfpAssets>("copyAfpAssets") {
+    sourceDir.set(rootProject.layout.projectDirectory.dir("third_party/ncm-afp/docs"))
+}
+
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(copyAfpAssets, CopyAfpAssets::outputDir)
+    }
+}

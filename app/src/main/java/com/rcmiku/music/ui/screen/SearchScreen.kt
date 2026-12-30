@@ -23,6 +23,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -62,7 +67,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.paging.LoadState
+import com.rcmiku.music.ui.components.RecognizeSheet
+import com.rcmiku.music.ui.icons.Mic
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.rcmiku.music.LocalPlayerController
 import com.rcmiku.music.LocalPlayerState
@@ -120,6 +129,19 @@ fun SearchScreen(
 
     var focused by remember { mutableStateOf(false) }
 
+    // 听歌识曲: the mic button asks for the microphone permission once, then opens the sheet.
+    val context = LocalContext.current
+    var showRecognize by rememberSaveable { mutableStateOf(false) }
+    val micPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) showRecognize = true
+        else Toast.makeText(context, R.string.recognize_mic_denied, Toast.LENGTH_SHORT).show()
+    }
+    val hasMicPermission = ContextCompat.checkSelfPermission(
+        context, Manifest.permission.RECORD_AUDIO
+    ) == PackageManager.PERMISSION_GRANTED
+
     val submitSearch: (String) -> Unit = { query ->
         if (query.isNotBlank()) {
             searchValue = query
@@ -163,6 +185,16 @@ fun SearchScreen(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = null
+                        )
+                    }
+                else
+                    IconButton(onClick = {
+                        if (hasMicPermission) showRecognize = true
+                        else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }) {
+                        Icon(
+                            imageVector = Mic,
+                            contentDescription = stringResource(R.string.recognize_title)
                         )
                     }
             },
@@ -344,6 +376,10 @@ fun SearchScreen(
             }
         }
         }
+    }
+
+    if (showRecognize && hasMicPermission) {
+        RecognizeSheet(onDismiss = { showRecognize = false })
     }
 
     SongMenuBottomSheet(

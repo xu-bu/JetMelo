@@ -74,6 +74,7 @@ private fun route(path: String, p: Map<String, Any>): Route {
         }
         // Daily recommendations: the app endpoint (eapi on interface.music.163.com), not the web weapi one.
         "/recommend/songs" -> eapi("/api/v3/discovery/recommend/songs")
+        "/song/detail" -> weapi("/api/v3/song/detail", mapOf("c" to "[" + required("ids").toString().split(',').filter { it.isNotBlank() }.joinToString(",") { "{\"id\":$it}" } + "]"))
         "/search/suggest" -> weapi("/api/search/suggest/web", mapOf("s" to required("keywords")))
         "/song/like" -> eapi("/api/song/like", mapOf("trackId" to required("id"), "userid" to required("uid"), "like" to required("like")))
         "/song/url/v1" -> eapi("/api/song/enhance/player/url/v1", mapOf("ids" to "[${required("id")}]", "level" to (p["level"] ?: "standard"), "encodeType" to "flac", "trialMode" to "35"))
@@ -172,6 +173,23 @@ suspend fun requestNetease(path: String, params: Map<String, Any> = emptyMap()):
     }.getOrNull() }
     if (code == 200) return desktopBody
     return send(Route(selected.uri, selected.data, Encryption.WEAPI))
+}
+
+/**
+ * A plain, unencrypted GET to interface.music.163.com, for endpoints the official clients call
+ * without eapi/weapi encryption (song recognition).
+ */
+suspend fun requestNeteasePlainGet(uri: String, query: Map<String, Any>): String {
+    val url = API_DOMAIN + uri + "?" + query.entries.joinToString("&") { (key, value) ->
+        "${key.encodeURLParameter()}=${value.toString().encodeURLParameter()}"
+    }
+    val response = apiClient.request(url) {
+        method = HttpMethod.Get
+        header("Cookie", cookieMap().entries.joinToString("; ") { "${it.key}=${it.value}" })
+    }
+    val body = response.bodyAsText()
+    response.requireSuccess(body)
+    return body
 }
 
 suspend inline fun <reified T> apiGet(path: String, params: Map<String, Any> = emptyMap()): Result<T> =

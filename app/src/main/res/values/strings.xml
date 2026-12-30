@@ -4,6 +4,13 @@
     <string name="home">主页</string>
     <string name="library">媒体库</string>
     <string name="search">搜索</string>
+    <string name="recognize_title">听歌识曲</string>
+    <string name="recognize_listening">正在聆听… 已听 %1$d / %2$d 秒</string>
+    <string name="recognize_hint">把手机靠近正在播放的音乐</string>
+    <string name="recognize_not_found">听了 30 秒也没认出来，换个离音源近一点的位置再试试</string>
+    <string name="recognize_failed">识别失败，请检查网络后再试</string>
+    <string name="recognize_retry">再试一次</string>
+    <string name="recognize_mic_denied">需要麦克风权限才能听歌识曲</string>
     <string name="settings">设置</string>
     <string name="recommend_songs">每日推荐</string>
     <string name="recommend_playlist">推荐歌单</string>
